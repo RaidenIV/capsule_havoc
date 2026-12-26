@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/orbitron": "^6.0.0",
+    "esbuild": "^0.25.12",
+    "three": "^0.160.0"
+  },
+  "name": "capsule-havoc",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

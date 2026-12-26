@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAPSULE HAVOC</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles/fonts.css">
 <link rel="stylesheet" href="./styles/main.css">
 <link rel="stylesheet" href="./styles/boot_terminal.css">
 </head>
@@ -577,16 +575,20 @@
   </div>
 </div><!-- /cp -->
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+<script>
+  // Surface initialization failures instead of leaving an empty black screen.
+  function bootFailure(event) {
+    const output = document.getElementById('boot-terminal');
+    if (!output || output.textContent) return;
+    const detail = event.message || 'Game files could not be loaded.';
+    output.textContent = 'CAPSULE HAVOC\n\n' + detail + '\n\n' +
+      (/WebGL/i.test(detail)
+        ? 'Enable graphics acceleration in your browser and relaunch it.'
+        : 'Extract the whole ZIP before opening index.html, or use the standalone Capsule Havoc.html.');
   }
-}
+  window.addEventListener('error', bootFailure);
 </script>
 
-<script type="module" src="./src/main.js"></script>
 
 
   <!-- Wave/Boss banner (glassmorphic) -->
@@ -616,5 +618,6 @@
     </div>
   </div>
 
+<script src="./game.js" onerror="bootFailure(event)"></script>
 </body>
 </html>
