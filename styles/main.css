@@ -505,7 +505,7 @@ canvas { display: block; }
 
 /* ── Scrollable section area ── */
 #cp-scroll {
-  flex: 1 1 0; min-height: 0; overflow-y: hidden; overflow-x: hidden;
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
   scrollbar-width: thin; scrollbar-color: var(--cp-border) transparent;
   padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 8px;
 }
@@ -594,7 +594,7 @@ input[type=color]::-webkit-color-swatch { border: none; border-radius: 3px; }
 .tog { position: relative; width: 32px; height: 18px; cursor: pointer; flex-shrink: 0; }
 .tog input { opacity: 0; width: 0; height: 0; }
 .tog-track {
-  position: fixed; inset: 0; background: var(--cp-border);
+  position: absolute; inset: 0; background: var(--cp-border);
   border-radius: 9px; border: 1px solid var(--cp-border); transition: all 0.2s;
 }
 .tog input:checked + .tog-track { background: var(--cp-accent); border-color: var(--cp-accent); }
@@ -1413,6 +1413,7 @@ position: fixed;
 
 /* ── Boot screen (technical terminal) ───────────────────────────────────────── */
 
+.boot-screen .boot-shell { margin: auto; }
 .boot-screen{
   position: fixed;
   inset: 0;
@@ -1426,7 +1427,7 @@ position: fixed;
   align-items: center;
   justify-content: center;
   padding: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .boot-shell{
@@ -1509,3 +1510,5 @@ position: fixed;
 }
 
 .boot-hidden{ display:none !important; }
+
+#cp-scroll > .sec { flex-shrink: 0; }
