@@ -2,13 +2,15 @@
 // Settings panel (audio only for now). Persists to localStorage.
 
 import { loadJSON, saveJSON } from './storage.js';
-import { setMuted, setMusicVolume, setSfxVolume, getMuted, getMusicVolume, getSfxVolume, resumeAudioContext } from '../audio.js';
+import { getMasterVolume, setMasterVolume, getAllSoundVolumes, setAllSoundVolumes, setMuted, setMusicVolume, setSfxVolume, getMuted, getMusicVolume, getSfxVolume, resumeAudioContext } from '../audio.js';
 
 const KEY = 'capsuleHavoc.audio.v1';
 
 export function applySavedAudioSettings() {
   const s = loadJSON(KEY, null);
   if (!s) return;
+  if (typeof s.master === 'number') setMasterVolume(s.master);
+  if (s.sounds) setAllSoundVolumes(s.sounds);
   if (typeof s.muted === 'boolean') setMuted(s.muted);
   if (typeof s.music === 'number') setMusicVolume(s.music);
   if (typeof s.sfx === 'number') setSfxVolume(s.sfx);
@@ -31,7 +33,7 @@ export function bindAudioSettingsUI(root) {
 
   function persist() {
     saveJSON(KEY, {
-      muted: getMuted(),
+      muted: getMuted(), master: getMasterVolume(), sounds: getAllSoundVolumes(),
       music: getMusicVolume(),
       sfx: getSfxVolume()
     });

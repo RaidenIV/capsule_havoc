@@ -47,7 +47,7 @@ orbitLights.forEach(({ light }) => {
 export function updateOrbitLights(delta, playerPosition) {
   const t = Number(state.elapsed || 0);
   orbitLights.forEach((ol, idx) => {
-    ol.angle += ol.speed * delta;
+    ol.angle += ol.speed * (state.orbitSpeedFactor ?? 1) * delta;
     const fork = Math.sin(t * (4.5 + idx * 0.8) + ol.phase) * 0.85;
     const branch = Math.sin(t * (7.0 + idx * 1.1) + ol.phase * 1.9) * 0.42;
     const radial = ol.radius + fork * (1.1 * ol.branch);
@@ -58,7 +58,7 @@ export function updateOrbitLights(delta, playerPosition) {
     ol.light.position.set(x, y, z);
 
     const crackle = 0.78 + Math.max(0, Math.sin(t * (16.0 + idx * 4.0) + ol.phase)) * 0.42;
-    ol.light.intensity = (idx === 0 ? 8.2 : idx === 1 ? 6.6 : 5.2) * crackle;
+    ol.light.intensity = (idx === 0 ? 8.2 : idx === 1 ? 6.6 : 5.2) * crackle * (state.orbitIntensityFactor ?? 1);
   });
 }
 

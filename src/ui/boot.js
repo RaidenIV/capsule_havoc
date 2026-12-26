@@ -159,6 +159,7 @@ export function initBootUI({ onStart }){
     if (destroyed) return;
     destroyed = true;
 
+    window.removeEventListener('keydown', keyHandler);
     startBtn.disabled = true;
     startWrap.hidden = true;
 

@@ -4,14 +4,36 @@
 //   import { initAudio, playSound, resumeAudioContext,
 //            startMusic, pauseMusic, resumeMusic, stopMusic } from './audio.js';
 
-const ctx = new AudioContext();
+let ctx;
+try { ctx = new AudioContext(); }
+catch (err) { console.warn('Web Audio unavailable. Continuing without sound.', err); }
 const sounds = {};
+let masterVolume = 1;
+export const getMasterVolume = () => masterVolume;
+export function setMasterVolume(value) {
+  masterVolume = Math.max(0, Math.min(1, value));
+  if (musicEl) musicEl.volume = musicVolume * masterVolume;
+}
+
+// In the standalone build the WAVs are embedded. The source version uses
+// normal relative URLs. Several cues share a file, so decode each only once.
+const audioURL = path => window.capsuleAudio?.[path] ?? path;
+const buffers = new Map();
+function loadSound(path) {
+  if (!buffers.has(path)) {
+    buffers.set(path, fetch(audioURL(path)).then(async res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return ctx.decodeAudioData(await res.arrayBuffer());
+    }));
+  }
+  return buffers.get(path);
+}
 
 let musicEl = null;
 let _musicKey = 'game';
 const MUSIC_URLS = {
-  game: './assets/music/theme.wav',
-  menu: './assets/music/menu_theme.wav',
+  game: audioURL('./assets/music/theme.wav'),
+  menu: audioURL('./assets/music/menu_theme.wav'),
 };
 
 function _setMusicKey(key) {
@@ -27,7 +49,7 @@ function _setMusicKey(key) {
   try { musicEl.pause(); } catch (_) {}
   musicEl.src = MUSIC_URLS[_musicKey] || MUSIC_URLS.game;
   musicEl.loop = true;
-  musicEl.volume = musicVolume;
+  musicEl.volume = musicVolume * masterVolume;
   musicEl.preload = 'auto';
   musicEl.currentTime = 0;
   if (shouldPlay) musicEl.play().catch(() => {});
@@ -39,7 +61,7 @@ let _musicWanted = false; // true when music should be playing
 
 // ── Resume AudioContext after user gesture (required by browsers) ─────────────
 export function resumeAudioContext() {
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
   if (_musicWanted && !muted && musicEl && musicEl.paused) {
     musicEl.play().catch(() => {});
   }
@@ -68,7 +90,7 @@ export function playSplashSound() {
   tryPlay();
 
   // Also retry the moment AudioContext unlocks (first user gesture)
-  ctx.addEventListener('statechange', function handler() {
+  ctx?.addEventListener('statechange', function handler() {
     if (played) { ctx.removeEventListener('statechange', handler); return; }
     tryPlay();
     if (played) ctx.removeEventListener('statechange', handler);
@@ -77,7 +99,7 @@ export function playSplashSound() {
 
 // Whenever the AudioContext transitions to 'running' (e.g. after any user gesture),
 // automatically start music if it was requested but blocked
-ctx.addEventListener('statechange', () => {
+ctx?.addEventListener('statechange', () => {
   if (ctx.state === 'running' && _musicWanted && !muted && musicEl && musicEl.paused) {
     musicEl.play().catch(() => {});
   }
@@ -87,15 +109,14 @@ ctx.addEventListener('statechange', () => {
 let _audioInitialised = false;
 
 export async function initAudio() {
-  if (_audioInitialised) return; // idempotent — never recreate musicEl or replay splash
+  if (!ctx || _audioInitialised) return; // idempotent — never recreate musicEl or replay splash
   _audioInitialised = true;
 
   // ── Load splash first so it plays the instant PRESS START is clicked ─────
   // Fetching it alone before the bulk load means it's ready as soon as the
   // AudioContext unlocks — no waiting for every other SFX file.
   try {
-    const res = await fetch('./assets/sfx/splash.wav');
-    if (res.ok) sounds['splash'] = await ctx.decodeAudioData(await res.arrayBuffer());
+    sounds.splash = await loadSound('./assets/sfx/splash.wav');
   } catch (e) {
     console.warn('[audio] Could not load "splash":', e.message);
   }
@@ -152,10 +173,7 @@ export async function initAudio() {
       let lastErr = null;
       for (const url of urls) {
         try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const buf = await res.arrayBuffer();
-          sounds[name] = await ctx.decodeAudioData(buf);
+          sounds[name] = await loadSound(url);
           loaded = true;
           break;
         } catch (e) {
@@ -171,7 +189,7 @@ export async function initAudio() {
   // Set up music element
   musicEl = new Audio(MUSIC_URLS[_musicKey] || MUSIC_URLS.game);
   musicEl.loop    = true;
-  musicEl.volume  = musicVolume;
+  musicEl.volume  = musicVolume * masterVolume;
   musicEl.preload = 'auto';
 
   // If startMusic() was called before we finished loading, play now
@@ -217,7 +235,7 @@ export function playSound(name, volume = 1.0, pitch = 1.0) {
   const gain = ctx.createGain();
   src.buffer = buf;
   src.playbackRate.value = pitch;
-  gain.gain.value = Math.min(1, volume * sfxVolume * (soundVolumes[name] ?? 1.0));
+  gain.gain.value = Math.min(1, volume * masterVolume * sfxVolume * (soundVolumes[name] ?? 1.0));
   src.connect(gain);
   gain.connect(ctx.destination);
   src.start();
@@ -236,19 +254,21 @@ export function startMusic(key = 'game') {
 
 
 export function pauseMusic() {
+  _musicWanted = false;
   if (!musicEl) return;
   musicEl.pause();
   // don't clear _musicWanted — game is just paused, not stopped
 }
 
 export function resumeMusic() {
+  _musicWanted = true;
   if (!musicEl) return;
   if (!muted) musicEl.play().catch(() => {});
 }
 
 export function stopMusic() {
-  if (!musicEl) return;
   _musicWanted = false;
+  if (!musicEl) return;
   musicEl.pause();
   musicEl.currentTime = 0;
 }
@@ -275,7 +295,7 @@ export function setMuted(v) {
 export function setSfxVolume(v)   { sfxVolume   = Math.max(0, Math.min(1, v)); }
 export function setMusicVolume(v) {
   musicVolume = Math.max(0, Math.min(1, v));
-  if (musicEl) musicEl.volume = musicVolume;
+  if (musicEl) musicEl.volume = musicVolume * masterVolume;
 }
 
 export function getMuted()       { return muted; }

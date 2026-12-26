@@ -88,6 +88,8 @@ function hideWaveBannerIfDone(delta){
 export function tick() {
   requestAnimationFrame(tick);
 
+  if (state.uiMode !== 'playing' || renderer.domElement.style.display === 'none') return;
+
   // One-time init for systems introduced by the design doc.
   if (!state._designDocInitDone) {
     state._designDocInitDone = true;
@@ -214,7 +216,7 @@ export function tick() {
 
   // ── Level-driven spawn system (Option B) ───────────────────────────────────
   // Cap is driven by player level per design doc.
-  state.maxEnemies = getEnemyCapForLevel(state.playerLevel);
+  state.maxEnemies = state.enemyCapOverride ?? getEnemyCapForLevel(state.playerLevel);
 
   // Open one queued shop per level-up.
   if ((Number(state.pendingShop) || 0) > 0 && !state.upgradeOpen) {

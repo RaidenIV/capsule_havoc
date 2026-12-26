@@ -104,7 +104,7 @@ const _playerLaserCoreMat = new THREE.MeshStandardMaterial({
   roughness: 0.25,
 });
 
-const _playerLaserGlowMat = new THREE.MeshStandardMaterial({
+export const _playerLaserGlowMat = new THREE.MeshStandardMaterial({
   color: 0xff1100,
   emissive: 0xff1100,
   emissiveIntensity: 6.0,
@@ -829,4 +829,22 @@ export function updateSlashEffects(worldDelta) {
     s.arcMat.uniforms.uFade.value     = fade;
     s.arcMat.uniforms.uTime.value     = (state.elapsed || 0) + s.t;
   }
+}
+
+// Clear transient attacks when a new run starts during a swing or shot.
+export function clearWeaponEffects() {
+  for (const shot of state.targetedShots) _releaseTargetedShotVisual(shot.obj);
+  state.targetedShots.length = 0;
+  for (const fx of state.lightningFx) {
+    scene.remove(fx.root);
+    fx.geos.forEach(geo => geo.dispose());
+    fx.mats.forEach(mat => mat.dispose());
+  }
+  state.lightningFx.length = 0;
+  for (const fx of state.slashEffects) {
+    scene.remove(fx.arcMesh);
+    fx.arcGeo.dispose();
+    fx.arcMat.dispose();
+  }
+  state.slashEffects.length = 0;
 }

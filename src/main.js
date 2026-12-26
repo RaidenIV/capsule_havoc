@@ -8,13 +8,14 @@ import { onBloomResize }    from './bloom.js';
 import { updateXP }         from './xp.js';
 import { updateHealthBar }  from './player.js';
 import { setLevelUpCallback, setVictoryCallback } from './enemies.js';
-import { triggerVictory, restartGame, startCountdown } from './gameFlow.js';
+import { triggerVictory, restartGame } from './gameFlow.js';
 import { initInput }        from './input.js';
 import { tick }             from './loop.js';
 import { togglePanel, togglePause } from './panel/index.js';
-import { initAudio, resumeAudioContext, playSound, playSplashSound, stopMusic, startMusic } from './audio.js';
+import { initAudio, resumeAudioContext, playSound, stopMusic, startMusic } from './audio.js';
 import { initMenuUI }       from './ui/menu.js';
 import { initBootUI }       from './ui/boot.js';
+import './panel/controls.js';
 import { initHudCoin }      from './hudCoin.js';
 
 // ── Wire cross-module callbacks (breaks enemies ↔ weapons circular deps) ──────
@@ -81,7 +82,8 @@ async function runBootSplashSequence(){
   });
 
   // User gesture happened (PRESS START). Initialize audio buffers now.
-  await initAudio(); // splash.wav loads and plays inside initAudio immediately
+  // Let the splash proceed while sound effects decode.
+  initAudio().catch(err => console.warn('Audio unavailable', err));
 
   // initMenuUI sets _musicWanted=true, so audio.js auto-starts music the moment
   // initAudio creates the <audio> element. Cancel that now — we start the menu
@@ -99,11 +101,14 @@ async function runBootSplashSequence(){
 
     setTimeout(() => {
       splashEl.classList.add('fade-out');
-      splashEl.addEventListener('animationend', () => {
+      function revealMenu() {
+        if (!splashEl.isConnected) return;
         splashEl.remove();
         if (menuScreenEl) menuScreenEl.style.visibility = '';
-        startMusic('menu'); // menu is now visible — safe to start theme
-      }, { once: true });
+        startMusic('menu');
+      }
+      splashEl.addEventListener('animationend', revealMenu, { once: true });
+      setTimeout(revealMenu, 750); // also works when CSS animations are disabled
     }, 2000);
   } else {
     if (menuScreenEl) menuScreenEl.style.visibility = '';
@@ -117,7 +122,7 @@ runBootSplashSequence();
 // if initMenuUI triggers synchronous work before the const assignment completes.
 let menuUI;
 menuUI = initMenuUI({
-  onStart: async (character = 'blue') => {
+  onStart: (character = 'blue') => {
     state.selectedCharacter = character === 'red' ? 'red' : 'blue';
     state.characterBaseHpMult = state.selectedCharacter === 'blue' ? 1.10 : 1.0;
     state.characterBaseDamageMult = state.selectedCharacter === 'red' ? 1.10 : 1.0;
@@ -129,16 +134,13 @@ menuUI = initMenuUI({
     state.uiMode = 'playing';
 
     // Fresh run
-    restartGame({ startCountdown: false, skipInitialSpawn: true });
+    restartGame();
 
     // Start the main loop once
     if (!state.loopStarted) {
       state.loopStarted = true;
       tick();
     }
-
-    // Start countdown on next frames so UI/layout is stable
-    requestAnimationFrame(() => requestAnimationFrame(() => startCountdown()));
   }
 });
 

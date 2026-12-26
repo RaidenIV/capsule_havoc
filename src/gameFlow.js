@@ -6,7 +6,7 @@ import { playerGroup, playerMesh, hbObj, dashBarObj, updateHealthBar, updateDash
 import { updateXP } from './xp.js';
 import { removeCSS2DFromGroup } from './enemies.js';
 import { initSpawner } from './spawner.js';
-import { destroyOrbitBullets, syncOrbitBullets } from './weapons.js';
+import { destroyOrbitBullets, syncOrbitBullets, clearWeaponEffects } from './weapons.js';
 import { _particleMeshPool } from './particles.js';
 import { startMusic, stopMusic, pauseMusic, resumeMusic, playSound } from './audio.js';
 import { recordRun } from './ui/highScores.js';
@@ -143,6 +143,12 @@ export function triggerVictory() {
 export function restartGame(opts = {}) {
   const startCountdownNow = (opts.startCountdown !== false);
   state.gameSession++;
+  state.hasDash = state.dashInvincible = false;
+  state._slashTimer = state.lightningTimer = state.targetedShotTimer = 0;
+  state.lastMoveX = 0;
+  state.lastMoveZ = 1;
+  state.enemySpatialHash = null;
+  for (const k in state.keys) state.keys[k] = false;
 
   state.enemies.forEach(e => { removeCSS2DFromGroup(e.grp); scene.remove(e.grp); });
   state.enemies.length = 0;
@@ -189,6 +195,7 @@ export function restartGame(opts = {}) {
   state.dashStreaks.length = 0;
 
   destroyOrbitBullets();
+  clearWeaponEffects();
 
   playerGroup.position.set(0, 0, 0);
   state.playerHP    = PLAYER_MAX_HP;
@@ -205,7 +212,6 @@ export function restartGame(opts = {}) {
   state.spawnTickTimer  = 0;
   state.playerXP    = 0;
   state.playerLevel = 1;
-  initSpawner();
   state.coins       = 0;
   state.weaponTier  = state.characterPrimaryWeapon === 'laser' ? 1 : 0;
   state.pickupRangeLvl = 0;
